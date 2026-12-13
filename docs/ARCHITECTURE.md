@@ -8,9 +8,11 @@ datos y tipos.
 La referencia de pantallas y del modelo de dominios es el frontend:
 `pacc-frontend/src/views` (ver `pacc-frontend/docs/ARCHITECTURE.md`).
 
-> Estado actual: **esquema únicamente**. Todavía no hay conexión a la base de
-> datos ni endpoints implementados. El único endpoint existente es `GET /health`
-> en `src/app.ts`.
+> Estado actual: **esquema + conexión**. `src/shared/db` expone un pool único a
+> SQL Server (`getPool`, `query`, `checkDatabase`, `closeDatabase`). El backend
+> abre la conexión al arrancar y la cierra al apagar. Los repositories de cada
+> módulo deben usar `query`/`getPool` de `src/shared/db`, no crear conexiones
+> propias. Endpoints existentes: `GET /health` y `GET /health/db`.
 
 ## Estructura
 
@@ -20,7 +22,7 @@ src/
 ├── index.ts               # arranque del servidor
 ├── config/                # parámetros globales (env, cors)
 ├── shared/                # código transversal, sin lógica de un dominio
-│   ├── db/                # conexión/pool a SQL Server (pendiente)
+│   ├── db/                # pool y helpers de conexión a SQL Server
 │   ├── middlewares/       # manejo de errores, auth, validación
 │   └── types/             # tipos utilitarios compartidos
 └── modules/               # verticales (un directorio por dominio)

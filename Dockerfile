@@ -44,6 +44,5 @@ USER node
 # Puerto que usa Express.
 EXPOSE 3000
 
-# OJO: npm start apunta a dist/server.js, que no existe.
-# Arrancamos el archivo compilado real.
+# Arranca el archivo compilado (equivale a npm start).
 CMD ["node", "dist/index.js"]
