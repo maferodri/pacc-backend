@@ -1,0 +1,73 @@
+name: CI
+
+# Se ejecuta en cada push y en cada pull request.
+on:
+  push:
+  pull_request:
+
+# Permisos mínimos: solo leer el repositorio.
+permissions:
+  contents: read
+
+# Si haces varios pushes seguidos, cancela el run anterior de la misma rama.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------
+  # Job 1: instalar dependencias, lint y compilar TypeScript
+  # ---------------------------------------------------------
+  calidad:
+    name: Lint y build
+    runs-on: ubuntu-latest
+
+    steps:
+      # Descarga el código del repositorio en el runner.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Instala Node.js 22, igual que .nvmrc y package.json.
+      # "cache: npm" reutiliza la caché de npm entre ejecuciones.
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # npm ci instala exactamente lo que dice package-lock.json.
+      - name: Instalar dependencias
+        run: npm ci
+
+      # Revisa el código con ESLint.
+      - name: Lint
+        run: npm run lint
+
+      # Compila TypeScript a dist/.
+      - name: Compilar
+        run: npm run build
+
+      # NOTA: el proyecto todavía no tiene tests ni script "test".
+      # No se inventa un paso de tests. Cuando los agregues, usa:
+      #
+      # - name: Tests
+      #   run: npm test
+
+  # ---------------------------------------------------------
+  # Job 2: construir la imagen Docker
+  # ---------------------------------------------------------
+  docker:
+    name: Build de la imagen Docker
+    runs-on: ubuntu-latest
+
+    # Solo se ejecuta si el job de lint/build pasó.
+    needs: calidad
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Construye la imagen usando el Dockerfile del repo.
+      # No necesita .env porque el build no se conecta a la base.
+      - name: Construir imagen
+        run: docker build -t pacc-backend:ci .

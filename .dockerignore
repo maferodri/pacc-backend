@@ -1,0 +1,18 @@
+# Dependencias locales: se reinstalan dentro de la imagen.
+node_modules
+
+# Resultado de builds locales.
+dist
+coverage
+
+# Secretos y configuración local: NUNCA deben entrar a la imagen.
+.env
+.env.*
+
+# Archivos que el backend no necesita para compilar/ejecutar.
+.git
+.github
+db
+docs
+*.log
+.DS_Store
