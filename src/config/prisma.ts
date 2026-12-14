@@ -10,7 +10,7 @@ if (!databaseUrl) {
 }
 
 function createPrismaClient(): PrismaClient {
-  const adapter = new PrismaMssql(databaseUrl);
+  const adapter = new PrismaMssql(databaseUrl as string);
   return new PrismaClient({
     adapter,
     log: env.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
