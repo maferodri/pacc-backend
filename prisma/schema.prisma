@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlserver"
+}
+
+model estado_pacc_id {
+  estado_pacc_id Int     @id(map: "PK__estado_p__3D7D8EAC4485523B") @default(autoincrement())
+  descripcion    String? @db.NVarChar(Max)
+  Pacc           Pacc[]
+}
+
+model Estructura {
+  estructura_id         String                  @id(map: "PK__Estructu__0D54BB064C21C308") @db.UniqueIdentifier
+  descripcion           String?                 @db.NVarChar(Max)
+  codigo                String?                 @db.NVarChar(Max)
+  activo                Boolean?
+  usuario_registra      String?                 @db.UniqueIdentifier
+  fecha_registro        DateTime?               @db.Date
+  Usuarios              Usuarios?               @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Estructur__usuar__3E1D39E1")
+  Unidad_administrativa Unidad_administrativa[]
+}
+
+model Grupo_gasto {
+  grupo_id         Int              @id(map: "PK__Grupo_ga__90617DE1821A5624") @default(autoincrement())
+  codigo           String?          @db.NVarChar(Max)
+  nombre           String?          @db.NVarChar(Max)
+  usuario_registra String?          @db.UniqueIdentifier
+  fecha_registro   DateTime?        @db.Date
+  Usuarios         Usuarios?        @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Grupo_gas__usuar__0697FACD")
+  Pacc             Pacc[]
+  Subgrupo_gasto   Subgrupo_gasto[]
+}
+
+model movimiento_presupuesto {
+  movimiento_id    String      @id(map: "PK__movimien__A87EF0E5D7797CD9") @db.UniqueIdentifier
+  transaccion_id   String      @db.UniqueIdentifier
+  pacc_id          String?     @db.UniqueIdentifier
+  es_entrada       Boolean?
+  monto            Float?
+  usuario_registra String?     @db.UniqueIdentifier
+  fecha_registro   DateTime?   @db.Date
+  Pacc             Pacc?       @relation(fields: [pacc_id], references: [pacc_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__movimient__pacc___4E53A1AA")
+  Transaccion      Transaccion @relation(fields: [transaccion_id], references: [transaccion_id], onUpdate: NoAction, map: "FK__movimient__trans__4F47C5E3")
+}
+
+model objeto_especifico {
+  objeto_especifico_id Int             @id(map: "PK__objeto_e__F21E147B5887D33E") @default(autoincrement())
+  subgrupo_id          Int?
+  codigo               String?         @db.NVarChar(Max)
+  nombre               String?         @db.NVarChar(Max)
+  usuario_registra     String?         @db.UniqueIdentifier
+  fecha_registro       DateTime?       @db.Date
+  Subgrupo_gasto       Subgrupo_gasto? @relation(fields: [subgrupo_id], references: [subgrupo_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__objeto_es__subgr__41EDCAC5")
+  Usuarios             Usuarios?       @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__objeto_es__usuar__0880433F")
+  objeto_gasto         objeto_gasto[]
+  Pacc                 Pacc[]
+}
+
+model objeto_gasto {
+  objeto_gasto_id      Int                @id(map: "PK__objeto_g__EB885F9A1C9CE84F") @default(autoincrement())
+  objeto_especifico_id Int?
+  codigo               String?            @db.NVarChar(Max)
+  nombre               String?            @db.NVarChar(Max)
+  usuario_registra     String?            @db.UniqueIdentifier
+  fecha_registro       DateTime?          @db.Date
+  objeto_especifico    objeto_especifico? @relation(fields: [objeto_especifico_id], references: [objeto_especifico_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__objeto_ga__objet__42E1EEFE")
+  Usuarios             Usuarios?          @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__objeto_ga__usuar__09746778")
+  Pacc                 Pacc[]
+  producto             producto[]
+}
+
+model Pacc {
+  pacc_id                String                   @id(map: "PK__Pacc__5A00947E0A7D19BF") @db.UniqueIdentifier
+  producto_id            Int?
+  unidad_id              String?                  @db.UniqueIdentifier
+  objeto_gasto_id        Int?
+  objeto_especifico_id   Int?
+  subgrupo_id            Int?
+  grupo_id               Int?
+  version_id             String?                  @db.UniqueIdentifier
+  descripcion            String?                  @db.NVarChar(Max)
+  correlativo_poa        String?                  @db.NVarChar(Max)
+  cantidad               Int?
+  unidad_medida          String?                  @db.NVarChar(Max)
+  precio_unitario        Float?
+  precio_total           Float?
+  periodo                Int?                     @db.TinyInt
+  estado_id              Int?
+  numero_compra          Int?
+  url_imagen             String?                  @db.NVarChar(Max)
+  usuario_registra       String?                  @db.UniqueIdentifier
+  fecha_registro         DateTime?                @db.Date
+  movimiento_presupuesto movimiento_presupuesto[]
+  estado_pacc_id         estado_pacc_id?          @relation(fields: [estado_id], references: [estado_pacc_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__estado_id__498EEC8D")
+  Grupo_gasto            Grupo_gasto?             @relation(fields: [grupo_id], references: [grupo_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__grupo_id__4C6B5938")
+  objeto_especifico      objeto_especifico?       @relation(fields: [objeto_especifico_id], references: [objeto_especifico_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__objeto_esp__4A8310C6")
+  objeto_gasto           objeto_gasto?            @relation(fields: [objeto_gasto_id], references: [objeto_gasto_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__objeto_gas__45BE5BA9")
+  producto               producto?                @relation(fields: [producto_id], references: [producto_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__producto_i__44CA3770")
+  Subgrupo_gasto         Subgrupo_gasto?          @relation(fields: [subgrupo_id], references: [subgrupo_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__subgrupo_i__4B7734FF")
+  Unidad_administrativa  Unidad_administrativa?   @relation(fields: [unidad_id], references: [unidad_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__unidad_id__46B27FE2")
+  Version                Version?                 @relation(fields: [version_id], references: [version_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Pacc__version_id__47A6A41B")
+}
+
+model producto {
+  producto_id      Int           @id(map: "PK__producto__FB5CEEEC3F35C671") @default(autoincrement())
+  objeto_gasto_id  Int?
+  nombre           String?       @db.NVarChar(Max)
+  precio_unitario  Float?
+  sugerencia       String?       @db.NVarChar(Max)
+  usuario_registra String?       @db.UniqueIdentifier
+  fecha_registro   DateTime?     @db.Date
+  Pacc             Pacc[]
+  objeto_gasto     objeto_gasto? @relation(fields: [objeto_gasto_id], references: [objeto_gasto_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__producto__objeto__43D61337")
+  Usuarios         Usuarios?     @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__producto__usuari__0A688BB1")
+}
+
+model Roles {
+  rol_id                          String     @id(map: "PK__Roles__CF32E44363BEA4F9") @db.UniqueIdentifier
+  nombre                          String?    @db.NVarChar(Max)
+  descripcion                     String?    @db.NVarChar(Max)
+  usuario_registra                String?    @db.UniqueIdentifier
+  fecha_registro                  DateTime?  @db.Date
+  Usuarios                        Usuarios?  @relation("Roles_registra", fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Roles__usuario_r__3C34F16F")
+  Usuarios_Usuarios_rol_idToRoles Usuarios[] @relation("Usuarios_rol_idToRoles")
+}
+
+model Subgrupo_gasto {
+  subgrupo_id       Int                 @id(map: "PK__Subgrupo__315BC7EF610B8DCC") @default(autoincrement())
+  grupo_id          Int?
+  codigo            String?             @db.NVarChar(Max)
+  nombre            String?             @db.NVarChar(Max)
+  usuario_registra  String?             @db.UniqueIdentifier
+  fecha_registro    DateTime?           @db.Date
+  objeto_especifico objeto_especifico[]
+  Pacc              Pacc[]
+  Grupo_gasto       Grupo_gasto?        @relation(fields: [grupo_id], references: [grupo_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Subgrupo___grupo__40F9A68C")
+  Usuarios          Usuarios?           @relation(fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Subgrupo___usuar__078C1F06")
+}
+
+model Transaccion {
+  transaccion_id         String                   @id(map: "PK__Transacc__E0DB10206CF5B3DD") @db.UniqueIdentifier
+  version_base_id        String?                  @db.UniqueIdentifier
+  justificacion          String?                  @db.NVarChar(Max)
+  usuario_registra       String?                  @db.UniqueIdentifier
+  fecha_registro         DateTime?                @db.Date
+  movimiento_presupuesto movimiento_presupuesto[]
+  Version                Version?                 @relation(fields: [version_base_id], references: [version_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Transacci__versi__4D5F7D71")
+}
+
+model Unidad_administrativa {
+  unidad_id         String           @id(map: "PK__Unidad_a__C0B5FB31E67D6752") @db.UniqueIdentifier
+  estructura_id     String?          @db.UniqueIdentifier
+  nombre            String?          @db.NVarChar(Max)
+  descripcion       String?          @db.NVarChar(Max)
+  techo_presupuesto Int?
+  fecha_pacc        DateTime?        @db.Date
+  activo            Boolean?
+  Pacc              Pacc[]
+  Estructura        Estructura?      @relation(fields: [estructura_id], references: [estructura_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Unidad_ad__estru__3D2915A8")
+  Usuario_unidad    Usuario_unidad[]
+}
+
+model Usuario_unidad {
+  usuario_unidad_id     String                 @id(map: "PK__Usuario___2533190F8460DAA3") @db.UniqueIdentifier
+  usuario_id            String?                @db.UniqueIdentifier
+  unidad_id             String?                @db.UniqueIdentifier
+  fecha_asignacion      DateTime?              @db.Date
+  fecha_fin             DateTime?              @db.Date
+  activo                Boolean?
+  Unidad_administrativa Unidad_administrativa? @relation(fields: [unidad_id], references: [unidad_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Usuario_u__unida__40058253")
+  Usuarios              Usuarios?              @relation(fields: [usuario_id], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Usuario_u__usuar__3F115E1A")
+}
+
+model Usuarios {
+  usuario_id                   String              @id(map: "PK__Usuarios__2ED7D2AFABAF0689") @db.UniqueIdentifier
+  primer_nombre                String?             @db.NVarChar(Max)
+  segundo_nombre               String?             @db.NVarChar(Max)
+  primer_apellido              String?             @db.NVarChar(Max)
+  segundo_apellido             String?             @db.NVarChar(Max)
+  correo                       String?             @db.NVarChar(Max)
+  activo                       Boolean?
+  usuario_registra             String?             @db.UniqueIdentifier
+  fecha_registro               DateTime?           @db.Date
+  Estructura                   Estructura[]
+  Grupo_gasto                  Grupo_gasto[]
+  objeto_especifico            objeto_especifico[]
+  objeto_gasto                 objeto_gasto[]
+  producto                     producto[]
+  Roles                        Roles[]             @relation("Usuarios_rol_idToRoles")
+  Roles_registrados            Roles[]             @relation("Roles_registra")
+  Subgrupo_gasto               Subgrupo_gasto[]
+  Usuario_unidad               Usuario_unidad[]
+  Usuarios                     Usuarios?           @relation("UsuariosToUsuarios", fields: [usuario_registra], references: [usuario_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Usuarios__usuari__3B40CD36")
+  other_Usuarios               Usuarios[]          @relation("UsuariosToUsuarios")
+}
+
+model Version {
+  version_id       String        @id(map: "PK__Version__07A5886902B2A2B6") @db.UniqueIdentifier
+  version_base_id  String?       @db.UniqueIdentifier
+  nombre           String?       @db.NVarChar(Max)
+  tipo             String?       @db.NVarChar(Max)
+  descripcion      String?       @db.NVarChar(Max)
+  version_activa   Boolean?
+  usuario_registra String?       @db.UniqueIdentifier
+  fecha_registro   DateTime?     @db.Date
+  anio             Int?
+  Pacc             Pacc[]
+  Transaccion      Transaccion[]
+  Version          Version?      @relation("VersionToVersion", fields: [version_base_id], references: [version_id], onDelete: NoAction, onUpdate: NoAction, map: "FK__Version__version__489AC854")
+  other_Version    Version[]     @relation("VersionToVersion")
+}

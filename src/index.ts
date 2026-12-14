@@ -1,9 +1,13 @@
 import app from './app';
 import { env } from './config/env';
-import { closeDatabase, connectDatabase } from './shared/db';
+import { connectDatabase, closeDatabase } from './shared/db';
+import { prisma } from './config/prisma';
 
 async function main(): Promise<void> {
+  // Conecta el pool de mssql (usado por /health/db) y el cliente de Prisma
+  // (usado por los módulos y el seed).
   await connectDatabase();
+  await prisma.$connect();
 
   const server = app.listen(env.port, () => {
     console.log(`Servidor corriendo en el puerto ${env.port} (${env.nodeEnv})`);
@@ -12,8 +16,7 @@ async function main(): Promise<void> {
   const shutdown = (signal: string) => {
     console.log(`${signal} recibido, cerrando servidor...`);
     server.close(() => {
-      closeDatabase()
-        .catch((error) => console.error('Error al cerrar la conexión a SQL Server:', error))
+      Promise.allSettled([closeDatabase(), prisma.$disconnect()])
         .finally(() => process.exit(0));
     });
   };

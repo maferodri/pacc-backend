@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { corsOptions } from './config/cors';
 import { checkDatabase } from './shared/db';
 import { errorHandler } from './shared/middlewares/error-handler';
+import { authRouter } from './modules/auth/router';
 
 const app = express();
 
@@ -16,6 +17,8 @@ app.use(express.json());
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok' });
 });
+
+app.use('/auth', authRouter);
 
 app.get('/health/db', async (_req, res) => {
   try {

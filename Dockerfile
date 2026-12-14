@@ -17,11 +17,14 @@ COPY package.json package-lock.json ./
 # Incluye devDependencies porque TypeScript se necesita para compilar.
 RUN npm ci
 
-# Copiamos la configuración de TypeScript y el código fuente.
+# Copiamos la configuración de TypeScript, el schema de Prisma y el código fuente.
 COPY tsconfig.json ./
+COPY prisma7.config.ts ./
+COPY prisma ./prisma
 COPY src ./src
 
 # Compila src/*.ts a dist/*.js (outDir=dist, rootDir=src).
+# El script build ejecuta `prisma generate` antes de tsc.
 RUN npm run build
 
 # ---------- Etapa 2: runtime ----------
