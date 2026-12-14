@@ -4,15 +4,16 @@
  * Uso:  npm run db:seed
  *
  * Limpia todas las tablas del dominio en orden inverso a las FKs y vuelve a
- * sembrar: estructura, unidades, roles, usuarios (con varios roles), catálogo
- * de gasto (grupo > subgrupo > objeto específico > objeto de gasto), versiones,
- * PACC y movimientos/traslados de presupuesto.
+ * sembrar: estructura, unidades, roles (los 3 del login), usuarios (con varios
+ * roles), catálogo de gasto (grupo > subgrupo > objeto específico > objeto de
+ * gasto), versiones, PACC y movimientos/traslados de presupuesto.
  */
 import 'dotenv/config';
 import { randomUUID } from 'node:crypto';
 import { PrismaMssql } from '@prisma/adapter-mssql';
 import { PrismaClient } from '../../src/generated/prisma/client';
 import {
+  ESTADOS_PACC,
   ESTRUCTURAS,
   GRUPOS,
   MOVIMIENTOS,
@@ -33,9 +34,18 @@ function fecha(iso: string): Date {
   return new Date(`${iso}T00:00:00.000Z`);
 }
 
+/** Lee una referencia del seed y falla con un mensaje claro si no existe. */
+function requerido<T>(mapa: Map<string, T>, clave: string, contexto: string): T {
+  const valor = mapa.get(clave);
+  if (valor === undefined) {
+    throw new Error(`${contexto} desconocido en el seed: "${clave}"`);
+  }
+  return valor;
+}
+
 /** Borra todas las tablas del dominio (single-use seed). */
 async function limpiar(): Promise<void> {
-  // Hijos primero para respetar las FK.
+  // Hijos primero para respetar las FK (incluidas las de auditoría a Usuarios).
   await prisma.movimiento_presupuesto.deleteMany();
   await prisma.Transaccion.deleteMany();
   await prisma.Pacc.deleteMany();
@@ -49,14 +59,65 @@ async function limpiar(): Promise<void> {
   await prisma.Usuario_unidad.deleteMany();
   // Pivote M:N de roles (no tiene modelo en Prisma).
   await prisma.$executeRawUnsafe('DELETE FROM [_Usuarios_rol_idToRoles]');
-  await prisma.Usuarios.deleteMany();
   await prisma.Roles.deleteMany();
   await prisma.Unidad_administrativa.deleteMany();
   await prisma.Estructura.deleteMany();
+  await prisma.Usuarios.deleteMany();
   console.log('🧹  Tablas limpiadas.');
 }
 
 async function sembrar(): Promise<void> {
+  // ── Roles ─────────────────────────────────────────────────
+  // Los permisos son constantes en código y se guardan en la descripción.
+  const rolPorNombre = new Map<string, string>();
+  for (const r of ROLES) {
+    const id = randomUUID();
+    await prisma.Roles.create({
+      data: {
+        rol_id: id,
+        nombre: r.nombre,
+        descripcion: `${r.descripcion} Permisos: ${r.permisos.join(', ') || 'ninguno'}.`,
+        fecha_registro: HOY,
+      },
+    });
+    rolPorNombre.set(r.nombre, id);
+  }
+  console.log(`🔐  ${ROLES.length} roles.`);
+
+  // ── Usuarios (varios roles por usuario vía M:N) ───────────
+  // El primer Super Administrador se usa como registro de auditoría del resto.
+  const usuarioPorCorreo = new Map<string, string>();
+  let adminUsuarioId: string | undefined;
+  for (const u of USUARIOS) {
+    const id = randomUUID();
+    const roles = u.roles.map((nombre) => requerido(rolPorNombre, nombre, 'Rol'));
+    await prisma.Usuarios.create({
+      data: {
+        usuario_id: id,
+        primer_nombre: u.primerNombre,
+        segundo_nombre: u.segundoNombre ?? null,
+        primer_apellido: u.primerApellido,
+        segundo_apellido: u.segundoApellido ?? null,
+        correo: u.correo,
+        activo: u.activo,
+        fecha_registro: HOY,
+        usuario_registra: null,
+        Roles: {
+          connect: roles.map((rol_id) => ({ rol_id })),
+        },
+      },
+    });
+    usuarioPorCorreo.set(u.correo, id);
+    if (!adminUsuarioId && u.roles.includes('Super Administrador')) {
+      adminUsuarioId = id;
+    }
+  }
+  if (!adminUsuarioId) {
+    throw new Error('El seed requiere al menos un usuario con rol "Super Administrador".');
+  }
+  await prisma.Roles.updateMany({ data: { usuario_registra: adminUsuarioId } });
+  console.log(`👥  ${USUARIOS.length} usuarios.`);
+
   // ── Estructuras ───────────────────────────────────────────
   const estructuraPorCodigo = new Map<string, string>();
   for (const e of ESTRUCTURAS) {
@@ -67,6 +128,7 @@ async function sembrar(): Promise<void> {
         codigo: e.codigo,
         descripcion: e.descripcion,
         activo: true,
+        usuario_registra: adminUsuarioId,
         fecha_registro: HOY,
       },
     });
@@ -86,60 +148,23 @@ async function sembrar(): Promise<void> {
         techo_presupuesto: u.techo,
         fecha_pacc: fecha(u.fechaPacc),
         activo: u.activo,
-        estructura_id: estructuraPorCodigo.get(u.estructuraCodigo) ?? null,
+        estructura_id: requerido(estructuraPorCodigo, u.estructuraCodigo, 'Estructura'),
       },
     });
     unidadPorNombre.set(u.nombre, id);
   }
   console.log(`🏢  ${UNIDADES.length} unidades administrativas.`);
 
-  // ── Roles (permisos son constantes en código, se guardan en descripción) ─
-  const rolPorNombre = new Map<string, string>();
-  for (const r of ROLES) {
-    const id = randomUUID();
-    await prisma.Roles.create({
-      data: {
-        rol_id: id,
-        nombre: r.nombre,
-        descripcion: `${r.descripcion} Permisos: ${r.permisos.join(', ') || 'ninguno'}.`,
-        fecha_registro: HOY,
-      },
-    });
-    rolPorNombre.set(r.nombre, id);
-  }
-  console.log(`🔐  ${ROLES.length} roles.`);
-
-  // ── Usuarios (varios roles por usuario vía M:N) ───────────
-  // El primer usuario se usa como registro de auditoría del resto.
-  const adminCorreo = USUARIOS[0].correo;
-  const usuarioPorCorreo = new Map<string, string>();
+  // ── Asignaciones usuario <-> unidad ───────────────────────
   let asignacionesUnidad = 0;
   for (const u of USUARIOS) {
-    const id = randomUUID();
-    await prisma.Usuarios.create({
-      data: {
-        usuario_id: id,
-        primer_nombre: u.primerNombre,
-        segundo_nombre: u.segundoNombre ?? null,
-        primer_apellido: u.primerApellido,
-        segundo_apellido: u.segundoApellido ?? null,
-        correo: u.correo,
-        activo: u.activo,
-        fecha_registro: HOY,
-        usuario_registra: null,
-        Roles: {
-          connect: u.roles.map((nombre) => ({ rol_id: rolPorNombre.get(nombre)! })),
-        },
-      },
-    });
-    usuarioPorCorreo.set(u.correo, id);
-
+    const usuarioId = requerido(usuarioPorCorreo, u.correo, 'Usuario');
     for (const nombreUnidad of u.unidades) {
       await prisma.Usuario_unidad.create({
         data: {
           usuario_unidad_id: randomUUID(),
-          usuario_id: id,
-          unidad_id: unidadPorNombre.get(nombreUnidad) ?? null,
+          usuario_id: usuarioId,
+          unidad_id: requerido(unidadPorNombre, nombreUnidad, 'Unidad administrativa'),
           fecha_asignacion: HOY,
           activo: true,
         },
@@ -147,26 +172,48 @@ async function sembrar(): Promise<void> {
       asignacionesUnidad++;
     }
   }
-  const adminUsuarioId = usuarioPorCorreo.get(adminCorreo)!;
-  console.log(`👥  ${USUARIOS.length} usuarios, ${asignacionesUnidad} asignaciones a unidades.`);
+  console.log(`🔗  ${asignacionesUnidad} asignaciones usuario-unidad.`);
 
   // ── Catálogo de gasto ─────────────────────────────────────
   const objetoGastoPorCodigo = new Map<string, number>();
   for (const g of GRUPOS) {
     const grupo = await prisma.Grupo_gasto.create({
-      data: { codigo: g.codigo, nombre: g.nombre, fecha_registro: HOY },
+      data: {
+        codigo: g.codigo,
+        nombre: g.nombre,
+        usuario_registra: adminUsuarioId,
+        fecha_registro: HOY,
+      },
     });
     for (const sg of g.subgrupos) {
       const subgrupo = await prisma.Subgrupo_gasto.create({
-        data: { grupo_id: grupo.grupo_id, codigo: sg.codigo, nombre: sg.nombre, fecha_registro: HOY },
+        data: {
+          grupo_id: grupo.grupo_id,
+          codigo: sg.codigo,
+          nombre: sg.nombre,
+          usuario_registra: adminUsuarioId,
+          fecha_registro: HOY,
+        },
       });
       for (const oe of sg.objetosEspecificos) {
         const especifico = await prisma.objeto_especifico.create({
-          data: { subgrupo_id: subgrupo.subgrupo_id, codigo: oe.codigo, nombre: oe.nombre, fecha_registro: HOY },
+          data: {
+            subgrupo_id: subgrupo.subgrupo_id,
+            codigo: oe.codigo,
+            nombre: oe.nombre,
+            usuario_registra: adminUsuarioId,
+            fecha_registro: HOY,
+          },
         });
         for (const og of oe.objetosGasto) {
           const gasto = await prisma.objeto_gasto.create({
-            data: { objeto_especifico_id: especifico.objeto_especifico_id, codigo: og.codigo, nombre: og.nombre, fecha_registro: HOY },
+            data: {
+              objeto_especifico_id: especifico.objeto_especifico_id,
+              codigo: og.codigo,
+              nombre: og.nombre,
+              usuario_registra: adminUsuarioId,
+              fecha_registro: HOY,
+            },
           });
           objetoGastoPorCodigo.set(og.codigo, gasto.objeto_gasto_id);
         }
@@ -177,7 +224,7 @@ async function sembrar(): Promise<void> {
 
   // ── Estados del PACC ──────────────────────────────────────
   const estadoPorNombre = new Map<string, number>();
-  for (const descripcion of ['Planificado', 'Reformulado', 'Licitación en proceso', 'Comprado', 'Entregado']) {
+  for (const descripcion of ESTADOS_PACC) {
     const estado = await prisma.estado_pacc_id.create({ data: { descripcion } });
     estadoPorNombre.set(descripcion, estado.estado_pacc_id);
   }
@@ -186,6 +233,14 @@ async function sembrar(): Promise<void> {
   const versionIds: string[] = [];
   for (const [i, v] of VERSIONES.entries()) {
     const id = randomUUID();
+    let versionBaseId: string | null = null;
+    if (i > 0) {
+      const baseNumero = v.versionBaseNumero ?? i;
+      if (!Number.isInteger(baseNumero) || baseNumero < 1 || baseNumero > i) {
+        throw new Error(`Versión "${v.nombre}": versionBaseNumero inválido (${baseNumero}).`);
+      }
+      versionBaseId = versionIds[baseNumero - 1];
+    }
     await prisma.Version.create({
       data: {
         version_id: id,
@@ -196,24 +251,33 @@ async function sembrar(): Promise<void> {
         anio: v.anio,
         fecha_registro: HOY,
         usuario_registra: adminUsuarioId,
-        version_base_id: i > 0 ? versionIds[i - 1] : null,
+        version_base_id: versionBaseId,
       },
     });
     versionIds.push(id);
   }
-  const versionActiva = versionIds[versionIds.length - 1];
+  const versionesActivas = VERSIONES.filter((v) => v.versionActiva);
+  if (versionesActivas.length !== 1) {
+    throw new Error(`Debe haber exactamente una versión activa (hay ${versionesActivas.length}).`);
+  }
+  const versionActiva = versionIds[VERSIONES.findIndex((v) => v.versionActiva)];
   console.log(`🗂️   ${VERSIONES.length} versiones del PACC.`);
 
   // ── PACC ──────────────────────────────────────────────────
   const paccPorCorrelativo = new Map<string, string>();
+  const unidadPaccPorCorrelativo = new Map<string, string>();
   for (const p of PACC_ITEMS) {
     const id = randomUUID();
     const precioTotal = Math.round(p.cantidad * p.precioUnitario * 100) / 100;
     await prisma.Pacc.create({
       data: {
         pacc_id: id,
-        unidad_id: unidadPorNombre.get(p.unidad) ?? null,
-        objeto_gasto_id: objetoGastoPorCodigo.get(p.objetoGasto) ?? null,
+        unidad_id: requerido(unidadPorNombre, p.unidad, 'Unidad administrativa'),
+        objeto_gasto_id: requerido(
+          objetoGastoPorCodigo,
+          p.objetoGasto,
+          `Objeto de gasto de ${p.correlativoPoa}`,
+        ),
         version_id: versionActiva,
         correlativo_poa: p.correlativoPoa,
         descripcion: p.descripcion,
@@ -222,19 +286,34 @@ async function sembrar(): Promise<void> {
         precio_unitario: p.precioUnitario,
         precio_total: precioTotal,
         periodo: p.periodo,
-        estado_id: estadoPorNombre.get(p.estado) ?? null,
-        numero_compra: p.numeroCompra ? Number(p.numeroCompra) : null,
+        estado_id: requerido(estadoPorNombre, p.estado, `Estado del PACC ${p.correlativoPoa}`),
+        numero_compra: p.numeroCompra ?? null,
         url_imagen: p.urlImagen ?? null,
+        usuario_registra: adminUsuarioId,
         fecha_registro: HOY,
       },
     });
     paccPorCorrelativo.set(p.correlativoPoa, id);
+    unidadPaccPorCorrelativo.set(p.correlativoPoa, p.unidad);
   }
   console.log(`📋  ${PACC_ITEMS.length} ítems de PACC.`);
 
   // ── Transacciones y movimientos de presupuesto ────────────
   let totalMovimientos = 0;
   for (const m of MOVIMIENTOS) {
+    for (const correlativo of [m.origenCorrelativo, m.destinoCorrelativo]) {
+      const unidad = requerido(
+        unidadPaccPorCorrelativo,
+        correlativo,
+        `PACC del movimiento de ${m.unidad}`,
+      );
+      if (unidad !== m.unidad) {
+        throw new Error(
+          `Movimiento de "${m.unidad}" referencia ${correlativo}, que pertenece a "${unidad}".`,
+        );
+      }
+    }
+
     const transaccionId = randomUUID();
     await prisma.Transaccion.create({
       data: {
@@ -251,9 +330,10 @@ async function sembrar(): Promise<void> {
       data: {
         movimiento_id: randomUUID(),
         transaccion_id: transaccionId,
-        pacc_id: paccPorCorrelativo.get(m.origenCorrelativo) ?? null,
+        pacc_id: requerido(paccPorCorrelativo, m.origenCorrelativo, 'PACC origen'),
         es_entrada: false,
         monto: m.monto,
+        usuario_registra: adminUsuarioId,
         fecha_registro: HOY,
       },
     });
@@ -261,9 +341,10 @@ async function sembrar(): Promise<void> {
       data: {
         movimiento_id: randomUUID(),
         transaccion_id: transaccionId,
-        pacc_id: paccPorCorrelativo.get(m.destinoCorrelativo) ?? null,
+        pacc_id: requerido(paccPorCorrelativo, m.destinoCorrelativo, 'PACC destino'),
         es_entrada: true,
         monto: m.monto,
+        usuario_registra: adminUsuarioId,
         fecha_registro: HOY,
       },
     });
@@ -273,17 +354,33 @@ async function sembrar(): Promise<void> {
 }
 
 async function verificar(): Promise<void> {
-  const [usuarios, roles, pivote, unidades, pacc, movimientos] = await Promise.all([
+  const [
+    usuarios,
+    roles,
+    pivote,
+    estructuras,
+    unidades,
+    versiones,
+    pacc,
+    transacciones,
+    movimientos,
+  ] = await Promise.all([
     prisma.Usuarios.count(),
     prisma.Roles.count(),
     prisma.$queryRawUnsafe<{ n: number }[]>('SELECT COUNT(*) AS n FROM [_Usuarios_rol_idToRoles]'),
+    prisma.Estructura.count(),
     prisma.Unidad_administrativa.count(),
+    prisma.Version.count(),
     prisma.Pacc.count(),
+    prisma.Transaccion.count(),
     prisma.movimiento_presupuesto.count(),
   ]);
   console.log('\n✅  Seed completado:');
-  console.log(`    Usuarios: ${usuarios} | Roles: ${roles} | Filas usuario-rol: ${pivote[0]?.n ?? 0}`);
-  console.log(`    Unidades: ${unidades} | PACC: ${pacc} | Movimientos: ${movimientos}`);
+  console.log(
+    `    Usuarios: ${usuarios} | Roles: ${roles} | Filas usuario-rol: ${pivote[0]?.n ?? 0}`,
+  );
+  console.log(`    Estructuras: ${estructuras} | Unidades: ${unidades} | Versiones: ${versiones}`);
+  console.log(`    PACC: ${pacc} | Transacciones: ${transacciones} | Movimientos: ${movimientos}`);
 }
 
 async function main(): Promise<void> {
