@@ -55,9 +55,10 @@ Stack: Node.js + Express + TypeScript.
 
    ```bash
    curl http://localhost:3000/health
+   curl http://localhost:3000/health/db
    ```
 
-   Respuesta esperada: `{"status":"ok"}`.
+   Respuestas esperadas: `{"status":"ok"}` y `{"status":"ok","db":"connected"}`.
 
 5. Conectarse a la base desde la máquina:
 
@@ -81,7 +82,7 @@ Stack: Node.js + Express + TypeScript.
    docker compose up --build -d
    ```
 
-> Nota: el backend todavía no abre una conexión a SQL Server. Docker Compose deja las variables `DB_*` preparadas, pero la integración con la base se implementará en una fase posterior.
+> Nota: el backend abre un pool de conexión a SQL Server al arrancar y falla si no puede conectarse. En Docker Compose la base se inicializa antes de arrancar el backend, así que no requiere pasos extra.
 
 ### Atajos con el script
 
@@ -139,13 +140,18 @@ El script lee `SA_PASSWORD` y `DB_NAME` desde `.env`; no contiene credenciales.
    npm run dev
    ```
 
+   Requiere un SQL Server accesible con las variables `DB_*` de `.env`. Si solo
+   quieres la base, puedes levantarla con `docker compose up -d db db-init`.
+
    Verificar en `http://localhost:3000/health`. Debe responder `{"status":"ok"}`.
+   Para comprobar la base: `http://localhost:3000/health/db` debe responder
+   `{"status":"ok","db":"connected"}`.
 
 5. Compilar y ejecutar:
 
    ```bash
    npm run build
-   node dist/index.js
+   npm run start
    ```
 
 ## Variables de entorno
@@ -157,6 +163,12 @@ El script lee `SA_PASSWORD` y `DB_NAME` desde `.env`; no contiene credenciales.
 | `FRONTEND_URL` | Origen permitido por CORS (URL del frontend) | `http://localhost:5173` |
 | `SA_PASSWORD` | Contraseña del usuario `sa` para Docker Compose | `CambiaEstaClave_2025!` (placeholder) |
 | `DB_NAME` | Nombre de la base creada por `db/init.sql` | `DB_PACC_BACKEND` |
+| `DB_HOST` | Host de SQL Server | `localhost` |
+| `DB_PORT` | Puerto de SQL Server | `1433` |
+| `DB_USER` | Usuario de SQL Server | `sa` |
+| `DB_PASSWORD` | Contraseña de la base (si falta, usa `SA_PASSWORD`) | valor de `SA_PASSWORD` |
+| `DB_ENCRYPT` | Cifrar la conexión con TLS | `false` |
+| `DB_TRUST_SERVER_CERTIFICATE` | Confiar en el certificado self-signed (desarrollo) | `true` |
 
 ## Scripts
 
@@ -164,8 +176,6 @@ El script lee `SA_PASSWORD` y `DB_NAME` desde `.env`; no contiene credenciales.
 |---|---|
 | `npm run dev` | Desarrollo con recarga automática |
 | `npm run build` | Compila a `dist/` |
-| `npm run start` | Corre `dist/server.js` (ver nota) |
+| `npm run start` | Corre `dist/index.js` (requiere `npm run build` antes) |
 | `npm run lint` | Revisa el código con ESLint |
 | `npm run format` | Formatea el código con Prettier |
-
-> Nota: el script `npm run start` apunta a `dist/server.js`, pero TypeScript genera `dist/index.js`. Mientras se corrige el script, usa `node dist/index.js` después de `npm run build`.

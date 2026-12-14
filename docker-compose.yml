@@ -83,12 +83,14 @@ services:
       NODE_ENV: development
       PORT: "3000"
       FRONTEND_URL: http://localhost:5173
-      # Preparadas para cuando el backend implemente la conexión.
+      # Variables de conexión del backend a SQL Server.
       DB_HOST: db
       DB_PORT: "1433"
       DB_USER: sa
       DB_PASSWORD: ${SA_PASSWORD}
       DB_NAME: ${DB_NAME}
+      DB_ENCRYPT: ${DB_ENCRYPT:-false}
+      DB_TRUST_SERVER_CERTIFICATE: ${DB_TRUST_SERVER_CERTIFICATE:-true}
     ports:
       - "3000:3000"
     restart: unless-stopped
