@@ -39,11 +39,16 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
 
+      # Genera el cliente de Prisma (src/generated/prisma, ignorado por git).
+      # No necesita conexión a base de datos.
+      - name: Generar cliente Prisma
+        run: npm run db:generate
+
       # Revisa el código con ESLint.
       - name: Lint
         run: npm run lint
 
-      # Compila TypeScript a dist/.
+      # Compila TypeScript a dist/ (también ejecuta prisma generate).
       - name: Compilar
         run: npm run build
 
