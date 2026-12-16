@@ -2,7 +2,20 @@
 -- y se usa la relación muchos-a-muchos implícita Usuarios <-> Roles.
 
 -- DropForeignKey
-ALTER TABLE [dbo].[Usuarios] DROP CONSTRAINT [FK__Usuarios__rol_id__05A3D694];
+-- SQL Server genera el nombre de la FK automáticamente en 0001_init, así que
+-- se busca por tabla/columna en lugar de asumir un nombre concreto.
+DECLARE @fk_rol sysname
+DECLARE @sql nvarchar(max)
+SELECT @fk_rol = fk.name
+FROM sys.foreign_keys fk
+JOIN sys.foreign_key_columns fkc ON fkc.constraint_object_id = fk.object_id
+JOIN sys.columns c ON c.object_id = fkc.parent_object_id AND c.column_id = fkc.parent_column_id
+WHERE fk.parent_object_id = OBJECT_ID('dbo.Usuarios') AND c.name = 'rol_id'
+IF @fk_rol IS NOT NULL
+BEGIN
+  SET @sql = 'ALTER TABLE [dbo].[Usuarios] DROP CONSTRAINT ' + QUOTENAME(@fk_rol)
+  EXEC(@sql)
+END
 
 -- AlterTable
 ALTER TABLE [dbo].[Usuarios] DROP COLUMN [rol_id];
