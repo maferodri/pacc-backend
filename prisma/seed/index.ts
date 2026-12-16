@@ -47,22 +47,22 @@ function requerido<T>(mapa: Map<string, T>, clave: string, contexto: string): T 
 async function limpiar(): Promise<void> {
   // Hijos primero para respetar las FK (incluidas las de auditoría a Usuarios).
   await prisma.movimiento_presupuesto.deleteMany();
-  await prisma.Transaccion.deleteMany();
-  await prisma.Pacc.deleteMany();
-  await prisma.Version.deleteMany();
+  await prisma.transaccion.deleteMany();
+  await prisma.pacc.deleteMany();
+  await prisma.version.deleteMany();
   await prisma.producto.deleteMany();
   await prisma.objeto_gasto.deleteMany();
   await prisma.objeto_especifico.deleteMany();
-  await prisma.Subgrupo_gasto.deleteMany();
-  await prisma.Grupo_gasto.deleteMany();
+  await prisma.subgrupo_gasto.deleteMany();
+  await prisma.grupo_gasto.deleteMany();
   await prisma.estado_pacc_id.deleteMany();
-  await prisma.Usuario_unidad.deleteMany();
+  await prisma.usuario_unidad.deleteMany();
   // Pivote M:N de roles (no tiene modelo en Prisma).
   await prisma.$executeRawUnsafe('DELETE FROM [_Usuarios_rol_idToRoles]');
-  await prisma.Roles.deleteMany();
-  await prisma.Unidad_administrativa.deleteMany();
-  await prisma.Estructura.deleteMany();
-  await prisma.Usuarios.deleteMany();
+  await prisma.roles.deleteMany();
+  await prisma.unidad_administrativa.deleteMany();
+  await prisma.estructura.deleteMany();
+  await prisma.usuarios.deleteMany();
   console.log('🧹  Tablas limpiadas.');
 }
 
@@ -72,7 +72,7 @@ async function sembrar(): Promise<void> {
   const rolPorNombre = new Map<string, string>();
   for (const r of ROLES) {
     const id = randomUUID();
-    await prisma.Roles.create({
+    await prisma.roles.create({
       data: {
         rol_id: id,
         nombre: r.nombre,
@@ -91,7 +91,7 @@ async function sembrar(): Promise<void> {
   for (const u of USUARIOS) {
     const id = randomUUID();
     const roles = u.roles.map((nombre) => requerido(rolPorNombre, nombre, 'Rol'));
-    await prisma.Usuarios.create({
+    await prisma.usuarios.create({
       data: {
         usuario_id: id,
         primer_nombre: u.primerNombre,
@@ -115,14 +115,14 @@ async function sembrar(): Promise<void> {
   if (!adminUsuarioId) {
     throw new Error('El seed requiere al menos un usuario con rol "Super Administrador".');
   }
-  await prisma.Roles.updateMany({ data: { usuario_registra: adminUsuarioId } });
+  await prisma.roles.updateMany({ data: { usuario_registra: adminUsuarioId } });
   console.log(`👥  ${USUARIOS.length} usuarios.`);
 
   // ── Estructuras ───────────────────────────────────────────
   const estructuraPorCodigo = new Map<string, string>();
   for (const e of ESTRUCTURAS) {
     const id = randomUUID();
-    await prisma.Estructura.create({
+    await prisma.estructura.create({
       data: {
         estructura_id: id,
         codigo: e.codigo,
@@ -140,7 +140,7 @@ async function sembrar(): Promise<void> {
   const unidadPorNombre = new Map<string, string>();
   for (const u of UNIDADES) {
     const id = randomUUID();
-    await prisma.Unidad_administrativa.create({
+    await prisma.unidad_administrativa.create({
       data: {
         unidad_id: id,
         nombre: u.nombre,
@@ -160,7 +160,7 @@ async function sembrar(): Promise<void> {
   for (const u of USUARIOS) {
     const usuarioId = requerido(usuarioPorCorreo, u.correo, 'Usuario');
     for (const nombreUnidad of u.unidades) {
-      await prisma.Usuario_unidad.create({
+      await prisma.usuario_unidad.create({
         data: {
           usuario_unidad_id: randomUUID(),
           usuario_id: usuarioId,
@@ -177,7 +177,7 @@ async function sembrar(): Promise<void> {
   // ── Catálogo de gasto ─────────────────────────────────────
   const objetoGastoPorCodigo = new Map<string, number>();
   for (const g of GRUPOS) {
-    const grupo = await prisma.Grupo_gasto.create({
+    const grupo = await prisma.grupo_gasto.create({
       data: {
         codigo: g.codigo,
         nombre: g.nombre,
@@ -186,7 +186,7 @@ async function sembrar(): Promise<void> {
       },
     });
     for (const sg of g.subgrupos) {
-      const subgrupo = await prisma.Subgrupo_gasto.create({
+      const subgrupo = await prisma.subgrupo_gasto.create({
         data: {
           grupo_id: grupo.grupo_id,
           codigo: sg.codigo,
@@ -241,7 +241,7 @@ async function sembrar(): Promise<void> {
       }
       versionBaseId = versionIds[baseNumero - 1];
     }
-    await prisma.Version.create({
+    await prisma.version.create({
       data: {
         version_id: id,
         nombre: v.nombre,
@@ -269,7 +269,7 @@ async function sembrar(): Promise<void> {
   for (const p of PACC_ITEMS) {
     const id = randomUUID();
     const precioTotal = Math.round(p.cantidad * p.precioUnitario * 100) / 100;
-    await prisma.Pacc.create({
+    await prisma.pacc.create({
       data: {
         pacc_id: id,
         unidad_id: requerido(unidadPorNombre, p.unidad, 'Unidad administrativa'),
@@ -315,7 +315,7 @@ async function sembrar(): Promise<void> {
     }
 
     const transaccionId = randomUUID();
-    await prisma.Transaccion.create({
+    await prisma.transaccion.create({
       data: {
         transaccion_id: transaccionId,
         version_base_id: versionActiva,
@@ -365,14 +365,14 @@ async function verificar(): Promise<void> {
     transacciones,
     movimientos,
   ] = await Promise.all([
-    prisma.Usuarios.count(),
-    prisma.Roles.count(),
+    prisma.usuarios.count(),
+    prisma.roles.count(),
     prisma.$queryRawUnsafe<{ n: number }[]>('SELECT COUNT(*) AS n FROM [_Usuarios_rol_idToRoles]'),
-    prisma.Estructura.count(),
-    prisma.Unidad_administrativa.count(),
-    prisma.Version.count(),
-    prisma.Pacc.count(),
-    prisma.Transaccion.count(),
+    prisma.estructura.count(),
+    prisma.unidad_administrativa.count(),
+    prisma.version.count(),
+    prisma.pacc.count(),
+    prisma.transaccion.count(),
     prisma.movimiento_presupuesto.count(),
   ]);
   console.log('\n✅  Seed completado:');
