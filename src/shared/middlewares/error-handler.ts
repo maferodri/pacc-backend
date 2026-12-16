@@ -1,4 +1,5 @@
 import { NextFunction, Request, Response } from 'express';
+import { HttpError } from '../http-error';
 
 export function errorHandler(
   err: Error,
@@ -6,6 +7,11 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ) {
-  console.error(err);
-  res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  const status = err instanceof HttpError ? err.status : 500;
+  const message =
+    err instanceof HttpError ? err.message : 'Error interno del servidor';
+
+  if (status >= 500) console.error(err);
+
+  res.status(status).json({ success: false, error: message, message });
 }

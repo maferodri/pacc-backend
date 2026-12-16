@@ -6,6 +6,10 @@ import { corsOptions } from './config/cors';
 import { checkDatabase } from './shared/db';
 import { errorHandler } from './shared/middlewares/error-handler';
 import { authRouter } from './modules/auth/router';
+import { organizacionRouter } from './modules/organizacion/routes/unidad.routes';
+import { catalogosGastoRouter } from './modules/catalogos-gasto/routes/objeto-gasto.routes';
+import { paccRouter } from './modules/pacc/routes/pacc.routes';
+import { seguridadRouter } from './modules/seguridad/routes/usuario.routes';
 
 const app = express();
 
@@ -19,6 +23,10 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/auth', authRouter);
+app.use('/api/organizacion', organizacionRouter);
+app.use('/api/catalogos-gasto', catalogosGastoRouter);
+app.use('/api/pacc', paccRouter);
+app.use('/api/seguridad', seguridadRouter);
 
 app.get('/health/db', async (_req, res) => {
   try {
