@@ -246,16 +246,18 @@ export type VersionSeed = {
   descripcion: string;
   versionActiva: boolean;
   anio: number;
-  /** Número (1-based) de la versión de la que parte; por defecto, la anterior. */
+  /** Fecha de registro de la versión (YYYY-MM-DD). */
+  fecha: string;
+  /** Número (1-based) de la versión base; por defecto, la anterior. */
   versionBaseNumero?: number;
 };
 
-/** Versiones del PACC (cadena base -> reforma -> restauración). */
+/** Versiones del PACC (cadena lineal: inicial -> reforma -> inclusión -> ajuste). */
 export const VERSIONES: VersionSeed[] = [
-  { nombre: 'Versión inicial', tipo: 'ORIGINAL', descripcion: 'PACC Consolidado', versionActiva: false, anio: 2026 },
-  { nombre: 'Reforma presupuestaria', tipo: 'COPIA', descripcion: 'Ajuste por reducción presupuestaria del segundo trimestre', versionActiva: false, anio: 2026 },
-  { nombre: 'Inclusión de nuevos procesos', tipo: 'COPIA', descripcion: 'Se agregan procesos de adquisición de equipo informático', versionActiva: false, anio: 2026 },
-  { nombre: 'Restauración de V2', tipo: 'RESTAURACION', descripcion: 'Se revierten cambios de la V3 por observaciones', versionActiva: true, anio: 2026, versionBaseNumero: 2 },
+  { nombre: 'Versión inicial', tipo: 'ORIGINAL', descripcion: 'PACC Consolidado', versionActiva: false, anio: 2026, fecha: '2026-01-15' },
+  { nombre: 'Reforma presupuestaria', tipo: 'COPIA', descripcion: 'Ajuste por reducción presupuestaria del segundo trimestre', versionActiva: false, anio: 2026, fecha: '2026-04-02', versionBaseNumero: 1 },
+  { nombre: 'Inclusión de nuevos procesos', tipo: 'COPIA', descripcion: 'Se agregan procesos de adquisición de equipo informático', versionActiva: false, anio: 2026, fecha: '2026-06-20', versionBaseNumero: 2 },
+  { nombre: 'Ajuste final', tipo: 'COPIA', descripcion: 'Ajuste final del PACC consolidado antes de la ejecución', versionActiva: true, anio: 2026, fecha: '2026-09-08', versionBaseNumero: 3 },
 ];
 
 /** Movimientos/traslados de presupuesto entre objetos de gasto de la misma unidad. */

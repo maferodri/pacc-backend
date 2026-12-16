@@ -10,6 +10,7 @@ import { organizacionRouter } from './modules/organizacion/routes/unidad.routes'
 import { catalogosGastoRouter } from './modules/catalogos-gasto/routes/objeto-gasto.routes';
 import { paccRouter } from './modules/pacc/routes/pacc.routes';
 import { seguridadRouter } from './modules/seguridad/routes/usuario.routes';
+import { versionesRouter } from './modules/versiones/routes/versiones.routes';
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use('/api/organizacion', organizacionRouter);
 app.use('/api/catalogos-gasto', catalogosGastoRouter);
 app.use('/api/pacc', paccRouter);
 app.use('/api/seguridad', seguridadRouter);
+app.use('/api/versiones', versionesRouter);
 
 app.get('/health/db', async (_req, res) => {
   try {

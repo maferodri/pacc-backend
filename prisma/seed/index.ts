@@ -249,7 +249,7 @@ async function sembrar(): Promise<void> {
         descripcion: v.descripcion,
         version_activa: v.versionActiva,
         anio: v.anio,
-        fecha_registro: HOY,
+        fecha_registro: fecha(v.fecha),
         usuario_registra: adminUsuarioId,
         version_base_id: versionBaseId,
       },
@@ -264,39 +264,47 @@ async function sembrar(): Promise<void> {
   console.log(`🗂️   ${VERSIONES.length} versiones del PACC.`);
 
   // ── PACC ──────────────────────────────────────────────────
+  // Cada versión tiene su propio contenido (como ocurre al copiar una versión).
   const paccPorCorrelativo = new Map<string, string>();
   const unidadPaccPorCorrelativo = new Map<string, string>();
-  for (const p of PACC_ITEMS) {
-    const id = randomUUID();
-    const precioTotal = Math.round(p.cantidad * p.precioUnitario * 100) / 100;
-    await prisma.pacc.create({
-      data: {
-        pacc_id: id,
-        unidad_id: requerido(unidadPorNombre, p.unidad, 'Unidad administrativa'),
-        objeto_gasto_id: requerido(
-          objetoGastoPorCodigo,
-          p.objetoGasto,
-          `Objeto de gasto de ${p.correlativoPoa}`,
-        ),
-        version_id: versionActiva,
-        correlativo_poa: p.correlativoPoa,
-        descripcion: p.descripcion,
-        cantidad: p.cantidad,
-        unidad_medida: p.unidadMedida,
-        precio_unitario: p.precioUnitario,
-        precio_total: precioTotal,
-        periodo: p.periodo,
-        estado_id: requerido(estadoPorNombre, p.estado, `Estado del PACC ${p.correlativoPoa}`),
-        numero_compra: p.numeroCompra ?? null,
-        url_imagen: p.urlImagen ?? null,
-        usuario_registra: adminUsuarioId,
-        fecha_registro: HOY,
-      },
-    });
-    paccPorCorrelativo.set(p.correlativoPoa, id);
-    unidadPaccPorCorrelativo.set(p.correlativoPoa, p.unidad);
+  let totalPacc = 0;
+  for (const versionId of versionIds) {
+    const esVersionActiva = versionId === versionActiva;
+    for (const p of PACC_ITEMS) {
+      const id = randomUUID();
+      const precioTotal = Math.round(p.cantidad * p.precioUnitario * 100) / 100;
+      await prisma.pacc.create({
+        data: {
+          pacc_id: id,
+          unidad_id: requerido(unidadPorNombre, p.unidad, 'Unidad administrativa'),
+          objeto_gasto_id: requerido(
+            objetoGastoPorCodigo,
+            p.objetoGasto,
+            `Objeto de gasto de ${p.correlativoPoa}`,
+          ),
+          version_id: versionId,
+          correlativo_poa: p.correlativoPoa,
+          descripcion: p.descripcion,
+          cantidad: p.cantidad,
+          unidad_medida: p.unidadMedida,
+          precio_unitario: p.precioUnitario,
+          precio_total: precioTotal,
+          periodo: p.periodo,
+          estado_id: requerido(estadoPorNombre, p.estado, `Estado del PACC ${p.correlativoPoa}`),
+          numero_compra: p.numeroCompra ?? null,
+          url_imagen: p.urlImagen ?? null,
+          usuario_registra: adminUsuarioId,
+          fecha_registro: HOY,
+        },
+      });
+      totalPacc++;
+      if (esVersionActiva) {
+        paccPorCorrelativo.set(p.correlativoPoa, id);
+        unidadPaccPorCorrelativo.set(p.correlativoPoa, p.unidad);
+      }
+    }
   }
-  console.log(`📋  ${PACC_ITEMS.length} ítems de PACC.`);
+  console.log(`📋  ${totalPacc} ítems de PACC (${versionIds.length} versiones).`);
 
   // ── Transacciones y movimientos de presupuesto ────────────
   let totalMovimientos = 0;
