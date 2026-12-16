@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import {
+  activarUsuario,
   actualizarUsuario,
   crearUsuario,
   desactivarUsuario,
@@ -71,6 +72,19 @@ export async function desactivar(
 ) {
   try {
     const usuario = await desactivarUsuario(String(req.params.id));
+    res.json({ data: usuario, success: true, error: '' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function activar(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const usuario = await activarUsuario(String(req.params.id));
     res.json({ data: usuario, success: true, error: '' });
   } catch (error) {
     next(error);

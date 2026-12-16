@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { HttpError } from '../../../shared/http-error';
 import { obtenerUnidadPorId } from '../../organizacion/services/unidad.service';
 import {
+  activarUsuario as activarUsuarioRepository,
   actualizarUsuario as actualizarUsuarioRepository,
   buscarRolPorNombre,
   buscarUsuarioPorCorreo,
@@ -238,5 +239,17 @@ export async function desactivarUsuario(
   }
 
   const actualizado = await desactivarUsuarioRepository(usuarioId);
+  return toDto(actualizado);
+}
+
+export async function activarUsuario(
+  usuarioId: string,
+): Promise<UsuarioDto> {
+  const existente = await buscarUsuarioPorId(usuarioId);
+  if (!existente) {
+    throw new HttpError(404, 'Usuario no encontrado.');
+  }
+
+  const actualizado = await activarUsuarioRepository(usuarioId);
   return toDto(actualizado);
 }

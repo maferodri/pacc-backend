@@ -167,3 +167,11 @@ export async function desactivarUsuario(usuarioId: string) {
     include: USUARIO_INCLUDE,
   });
 }
+
+export async function activarUsuario(usuarioId: string) {
+  return prisma.usuarios.update({
+    where: { usuario_id: usuarioId },
+    data: { activo: true },
+    include: USUARIO_INCLUDE,
+  });
+}
