@@ -5,14 +5,16 @@ import {
   eliminar,
   enviar,
   listar,
+  listarConsolidado,
   obtener,
 } from '../controllers/pacc.controller';
 
 export const paccRouter = Router();
 
 /**
- * Endpoints del PACC de una unidad (pantalla de jefes).
+ * Endpoints del PACC de una unidad (pantalla de jefes) y del consolidado.
  *  GET    /api/pacc?unidad_id=&page=&pageSize=
+ *  GET    /api/pacc/consolidado?page=&pageSize=&search=&departamento=&objeto_gasto=&periodo=&estado=&correlativo_poa=&version_id=
  *  GET    /api/pacc/:id
  *  POST   /api/pacc
  *  PUT    /api/pacc/:id
@@ -20,6 +22,7 @@ export const paccRouter = Router();
  *  POST   /api/pacc/enviar
  */
 paccRouter.get('/', listar);
+paccRouter.get('/consolidado', listarConsolidado);
 paccRouter.post('/enviar', enviar);
 paccRouter.get('/:id', obtener);
 paccRouter.post('/', crear);

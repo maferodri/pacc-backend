@@ -1,6 +1,7 @@
 import { HttpError } from '../../../shared/http-error';
 import {
   buscarObjetoGastoPorCodigo,
+  buscarObjetoGastoPorNombre,
   listarObjetosGasto as listarObjetosGastoRepository,
 } from '../repositories/objeto-gasto.repository';
 import type {
@@ -32,4 +33,21 @@ export async function obtenerObjetoGastoPorCodigo(
     );
   }
   return toDto(objeto);
+}
+
+/** Resuelve un objeto de gasto por código o, si no coincide, por nombre exacto. */
+export async function obtenerObjetoGastoPorReferencia(
+  referencia: string,
+): Promise<ObjetoGastoDto> {
+  const valor = referencia.trim();
+  const porCodigo = await buscarObjetoGastoPorCodigo(valor);
+  if (porCodigo) return toDto(porCodigo);
+
+  const porNombre = await buscarObjetoGastoPorNombre(valor);
+  if (porNombre) return toDto(porNombre);
+
+  throw new HttpError(
+    400,
+    `El objeto de gasto "${valor}" no existe en el catálogo`,
+  );
 }
