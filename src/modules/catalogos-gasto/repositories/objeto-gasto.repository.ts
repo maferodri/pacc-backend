@@ -12,3 +12,9 @@ export async function buscarObjetoGastoPorCodigo(codigo: string) {
     where: { codigo },
   });
 }
+
+export async function buscarObjetoGastoPorNombre(nombre: string) {
+  return prisma.objeto_gasto.findFirst({
+    where: { nombre },
+  });
+}

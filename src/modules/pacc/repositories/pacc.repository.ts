@@ -1,15 +1,27 @@
+import type { Prisma } from '../../../generated/prisma/client';
 import { prisma } from '../../../config/prisma';
 
 const PACC_INCLUDE = {
-  objeto_gasto: { select: { codigo: true } },
+  Unidad_administrativa: { select: { nombre: true } },
+  objeto_gasto: { select: { codigo: true, nombre: true } },
   estado_pacc_id: { select: { descripcion: true } },
 } as const;
+
+function esUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+    value,
+  );
+}
 
 export async function buscarVersionActiva() {
   return prisma.version.findFirst({
     where: { version_activa: true },
     orderBy: { fecha_registro: 'desc' },
   });
+}
+
+export async function buscarVersionPorId(versionId: string) {
+  return prisma.version.findUnique({ where: { version_id: versionId } });
 }
 
 export async function buscarEstadoPorDescripcion(descripcion: string) {
@@ -22,7 +34,7 @@ export async function listarPacc(params: {
   skip: number;
   take: number;
 }) {
-  const where: { unidad_id?: string; version_id?: string } = {};
+  const where: Prisma.PaccWhereInput = {};
   if (params.unidadId) where.unidad_id = params.unidadId;
   if (params.versionId) where.version_id = params.versionId;
 
@@ -32,6 +44,106 @@ export async function listarPacc(params: {
       where,
       include: PACC_INCLUDE,
       orderBy: { correlativo_poa: 'asc' },
+      skip: params.skip,
+      take: params.take,
+    }),
+  ]);
+
+  return { total, items };
+}
+
+function construirWhereConsolidado(params: {
+  versionId: string;
+  search?: string;
+  departamento?: string;
+  objetoGasto?: string;
+  periodo?: number;
+  estado?: string;
+  correlativoPoa?: string;
+}): Prisma.PaccWhereInput {
+  const where: Prisma.PaccWhereInput = { version_id: params.versionId };
+
+  if (params.search) {
+    where.OR = [
+      { correlativo_poa: { contains: params.search } },
+      { descripcion: { contains: params.search } },
+      { unidad_medida: { contains: params.search } },
+      {
+        Unidad_administrativa: {
+          is: { nombre: { contains: params.search } },
+        },
+      },
+      {
+        objeto_gasto: {
+          is: {
+            OR: [
+              { codigo: { contains: params.search } },
+              { nombre: { contains: params.search } },
+            ],
+          },
+        },
+      },
+      {
+        estado_pacc_id: {
+          is: { descripcion: { contains: params.search } },
+        },
+      },
+    ];
+  }
+
+  if (params.departamento) {
+    if (esUuid(params.departamento)) {
+      where.unidad_id = params.departamento;
+    } else {
+      where.Unidad_administrativa = {
+        is: { nombre: { equals: params.departamento } },
+      };
+    }
+  }
+
+  if (params.objetoGasto) {
+    where.objeto_gasto = {
+      is: {
+        OR: [
+          { codigo: { equals: params.objetoGasto } },
+          { nombre: { equals: params.objetoGasto } },
+        ],
+      },
+    };
+  }
+
+  if (params.periodo !== undefined) where.periodo = params.periodo;
+
+  if (params.estado) {
+    where.estado_pacc_id = { is: { descripcion: { equals: params.estado } } };
+  }
+
+  if (params.correlativoPoa) {
+    where.correlativo_poa = { contains: params.correlativoPoa };
+  }
+
+  return where;
+}
+
+export async function listarPaccConsolidado(params: {
+  versionId: string;
+  search?: string;
+  departamento?: string;
+  objetoGasto?: string;
+  periodo?: number;
+  estado?: string;
+  correlativoPoa?: string;
+  skip: number;
+  take: number;
+}) {
+  const where = construirWhereConsolidado(params);
+
+  const [total, items] = await Promise.all([
+    prisma.pacc.count({ where }),
+    prisma.pacc.findMany({
+      where,
+      include: PACC_INCLUDE,
+      orderBy: [{ correlativo_poa: 'asc' }, { pacc_id: 'asc' }],
       skip: params.skip,
       take: params.take,
     }),
@@ -93,13 +205,33 @@ export async function actualizarPacc(
     precio_unitario: number;
     precio_total: number;
     periodo: number;
-    url_imagen: string | null;
+    url_imagen?: string | null;
+    unidad_medida?: string | null;
+    numero_compra?: number | null;
+  },
+  justificacion?: {
+    transaccion_id: string;
+    version_base_id: string | null;
+    justificacion: string;
   },
 ) {
-  return prisma.pacc.update({
-    where: { pacc_id: paccId },
-    data,
-    include: PACC_INCLUDE,
+  return prisma.$transaction(async (tx) => {
+    const actualizado = await tx.pacc.update({
+      where: { pacc_id: paccId },
+      data,
+      include: PACC_INCLUDE,
+    });
+
+    if (justificacion) {
+      await tx.transaccion.create({
+        data: {
+          ...justificacion,
+          fecha_registro: new Date(),
+        },
+      });
+    }
+
+    return actualizado;
   });
 }
 
