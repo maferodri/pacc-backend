@@ -8,6 +8,7 @@ import { errorHandler } from './shared/middlewares/error-handler';
 import { authRouter } from './modules/auth/router';
 import { organizacionRouter } from './modules/organizacion/routes/unidad.routes';
 import { catalogosGastoRouter } from './modules/catalogos-gasto/routes/objeto-gasto.routes';
+import { preciosRouter } from './modules/catalogos-gasto/routes/precio.routes';
 import { paccRouter } from './modules/pacc/routes/pacc.routes';
 import { seguridadRouter } from './modules/seguridad/routes/usuario.routes';
 import { versionesRouter } from './modules/versiones/routes/versiones.routes';
@@ -26,6 +27,7 @@ app.get('/health', (_req, res) => {
 app.use('/auth', authRouter);
 app.use('/api/organizacion', organizacionRouter);
 app.use('/api/catalogos-gasto', catalogosGastoRouter);
+app.use('/api/catalogos-gasto', preciosRouter);
 app.use('/api/pacc', paccRouter);
 app.use('/api/seguridad', seguridadRouter);
 app.use('/api/versiones', versionesRouter);

@@ -222,6 +222,28 @@ async function sembrar(): Promise<void> {
   }
   console.log(`📚  Catálogo de gasto cargado (${objetoGastoPorCodigo.size} objetos de gasto).`);
 
+  // ── Productos del catálogo (precios recomendados) ─────────
+  const productoPorClave = new Map<string, number>();
+  for (const p of PACC_ITEMS) {
+    const clave = `${p.objetoGasto}|${p.descripcion}`;
+    if (productoPorClave.has(clave)) continue;
+    const producto = await prisma.producto.create({
+      data: {
+        objeto_gasto_id: requerido(
+          objetoGastoPorCodigo,
+          p.objetoGasto,
+          'Objeto de gasto del producto',
+        ),
+        nombre: p.descripcion,
+        precio_unitario: p.precioUnitario,
+        usuario_registra: adminUsuarioId,
+        fecha_registro: HOY,
+      },
+    });
+    productoPorClave.set(clave, producto.producto_id);
+  }
+  console.log(`🛒  ${productoPorClave.size} productos del catálogo.`);
+
   // ── Estados del PACC ──────────────────────────────────────
   const estadoPorNombre = new Map<string, number>();
   for (const descripcion of ESTADOS_PACC) {
@@ -276,6 +298,8 @@ async function sembrar(): Promise<void> {
       await prisma.pacc.create({
         data: {
           pacc_id: id,
+          producto_id:
+            productoPorClave.get(`${p.objetoGasto}|${p.descripcion}`) ?? null,
           unidad_id: requerido(unidadPorNombre, p.unidad, 'Unidad administrativa'),
           objeto_gasto_id: requerido(
             objetoGastoPorCodigo,
