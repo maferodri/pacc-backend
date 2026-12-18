@@ -196,7 +196,7 @@ export const GRUPOS: GrupoSeed[] = [
 ];
 
 /** Estados oficiales del flujo del PACC. */
-export const ESTADOS_PACC = ['Planificado', 'Reformulado', 'Licitación en proceso', 'Comprado', 'Entregado'];
+export const ESTADOS_PACC = ['Planificado', 'Reformulado', 'Licitación en proceso', 'Comprado', 'Entregado', 'Cancelado'];
 
 /** Periodo: 1, 2 o 3 (trimestres del año). */
 export type PaccSeed = {
@@ -281,3 +281,4 @@ export const MOVIMIENTOS: MovimientoSeed[] = [
   { unidad: 'Ingeniería Mecánica', origenCorrelativo: 'POA-2026-IM-02', destinoCorrelativo: 'POA-2026-IM-05', monto: 16500, justificacion: 'Redistribución por reformulación del PAC.' },
   { unidad: 'Ingeniería Mecánica', origenCorrelativo: 'POA-2026-IM-09', destinoCorrelativo: 'POA-2026-IM-12', monto: 18250.5, justificacion: 'Corrección de imputación presupuestaria.' },
 ];
+

@@ -12,6 +12,8 @@ import { preciosRouter } from './modules/catalogos-gasto/routes/precio.routes';
 import { paccRouter } from './modules/pacc/routes/pacc.routes';
 import { seguridadRouter } from './modules/seguridad/routes/usuario.routes';
 import { versionesRouter } from './modules/versiones/routes/versiones.routes';
+import { reasignacionRouter } from './modules/reasignacion/routes/reasignacion.routes';
+import { historialRouter } from './modules/historial/routes/historial.routes';
 
 const app = express();
 
@@ -31,6 +33,8 @@ app.use('/api/catalogos-gasto', preciosRouter);
 app.use('/api/pacc', paccRouter);
 app.use('/api/seguridad', seguridadRouter);
 app.use('/api/versiones', versionesRouter);
+app.use('/api/reasignacion', reasignacionRouter);
+app.use('/api/historial', historialRouter);
 
 app.get('/health/db', async (_req, res) => {
   try {

@@ -73,6 +73,10 @@ export type PaccActualizarInput = PacItemInput | PacConsolidadoInput;
 
 export interface CrearPacItemInput extends PacItemInput {
   unidad_id: string;
+  unidad_medida?: string;
+  unidad?: string;
+  numero_compra?: string | number | null;
+  num_compra?: string | number | null;
 }
 
 export interface EnviarPaccInput {
@@ -118,6 +122,7 @@ export interface PaccPaginado {
 
 export interface PaccConsolidadoPaginado {
   data: PaccConsolidadoDto[];
+  totalPrecio: number;
   pagination: {
     pageNumber: number;
     pageSize: number;

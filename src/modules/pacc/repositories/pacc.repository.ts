@@ -138,8 +138,12 @@ export async function listarPaccConsolidado(params: {
 }) {
   const where = construirWhereConsolidado(params);
 
-  const [total, items] = await Promise.all([
+  const [total, suma, items] = await Promise.all([
     prisma.pacc.count({ where }),
+    prisma.pacc.aggregate({
+      where,
+      _sum: { precio_total: true },
+    }),
     prisma.pacc.findMany({
       where,
       include: PACC_INCLUDE,
@@ -149,7 +153,7 @@ export async function listarPaccConsolidado(params: {
     }),
   ]);
 
-  return { total, items };
+  return { total, totalPrecio: Number(suma._sum.precio_total ?? 0), items };
 }
 
 export async function contarPaccPorUnidad(
@@ -184,6 +188,8 @@ export async function crearPacc(data: {
   precio_total: number;
   periodo: number;
   url_imagen: string | null;
+  unidad_medida?: string | null;
+  numero_compra?: number | null;
 }) {
   return prisma.pacc.create({
     data: {

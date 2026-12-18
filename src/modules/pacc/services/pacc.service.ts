@@ -366,7 +366,7 @@ export async function listarPaccConsolidado(params: {
   const periodoTexto = params.periodo?.trim();
   const periodo = periodoTexto ? textoAPeriodo(periodoTexto) : undefined;
 
-  const { total, items } = await listarPaccConsolidadoRepository({
+  const { total, totalPrecio, items } = await listarPaccConsolidadoRepository({
     versionId,
     search: params.search?.trim() || undefined,
     departamento: params.departamento?.trim() || undefined,
@@ -382,6 +382,7 @@ export async function listarPaccConsolidado(params: {
 
   return {
     data: items.map(toConsolidadoDto),
+    totalPrecio,
     pagination: {
       pageNumber: page,
       pageSize,
@@ -416,6 +417,30 @@ export async function crearPacItem(
 
   const { validado, objetoGastoId, estadoId } = await resolverCatalogo(input);
 
+  const body = input as unknown as Record<string, unknown>;
+  const unidadRaw = body.unidad_medida ?? body.unidad;
+  const unidadMedida =
+    typeof unidadRaw === 'string' && unidadRaw.trim()
+      ? unidadRaw.trim()
+      : null;
+
+  let numeroCompra: number | null = null;
+  const compraRaw = body.numero_compra ?? body.num_compra;
+  if (
+    compraRaw !== null &&
+    compraRaw !== undefined &&
+    !(typeof compraRaw === 'string' && compraRaw.trim() === '')
+  ) {
+    const numero = Number(compraRaw);
+    if (!Number.isInteger(numero) || numero <= 0) {
+      throw new HttpError(
+        400,
+        'El número de compra debe ser un número entero mayor a cero',
+      );
+    }
+    numeroCompra = numero;
+  }
+
   const creado = await crearPaccRepository({
     pacc_id: randomUUID(),
     unidad_id: unidadId,
@@ -429,6 +454,8 @@ export async function crearPacItem(
     precio_total: validado.valorTotal,
     periodo: validado.periodo,
     url_imagen: validado.imagenUrl,
+    unidad_medida: unidadMedida,
+    numero_compra: numeroCompra,
   });
 
   return toDto(creado);
